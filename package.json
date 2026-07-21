@@ -1,0 +1,17 @@
+{
+  "name": "multi-layer-caching-service",
+  "version": "1.0.0",
+  "description": "High-performance two-layer caching service with custom LRU and Redis L2",
+  "main": "src/api/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/api/server.js",
+    "test:stampede": "node tests/stampede.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "redis": "^4.6.13"
+  }
+}

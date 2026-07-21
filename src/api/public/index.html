@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multi-Layer Cache Engine Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="dashboard-header">
+      <div class="logo-area">
+        <div class="logo-icon">
+          <i data-lucide="layers" class="icon-pulse"></i>
+        </div>
+        <div>
+          <h1>CacheFlow</h1>
+          <p>Two-Layer Cache Orchestrator & Stampede Shield</p>
+        </div>
+      </div>
+      <div class="status-badge" id="redis-status">
+        <span class="status-dot"></span>
+        <span class="status-text">Redis L2: Checking...</span>
+      </div>
+    </header>
+
+    <!-- Metrics Grid -->
+    <section class="metrics-grid">
+      <div class="metric-card l1-card">
+        <div class="card-header">
+          <span>L1 Cache Hits</span>
+          <i data-lucide="zap"></i>
+        </div>
+        <div class="card-value" id="metric-l1-hits">0</div>
+        <div class="card-desc">Served from fast In-Memory LRU</div>
+      </div>
+      <div class="metric-card l2-card">
+        <div class="card-header">
+          <span>L2 Cache Hits</span>
+          <i data-lucide="database"></i>
+        </div>
+        <div class="card-value" id="metric-l2-hits">0</div>
+        <div class="card-desc">Served from shared Redis cache</div>
+      </div>
+      <div class="metric-card miss-card">
+        <div class="card-header">
+          <span>Cache Misses</span>
+          <i data-lucide="alert-triangle"></i>
+        </div>
+        <div class="card-value" id="metric-cache-misses">0</div>
+        <div class="card-desc">Fetched directly from slow Oracle</div>
+      </div>
+      <div class="metric-card stampede-card">
+        <div class="card-header">
+          <span>Stampedes Prevented</span>
+          <i data-lucide="shield-check"></i>
+        </div>
+        <div class="card-value" id="metric-stampedes-prevented">0</div>
+        <div class="card-desc">Concurrent requests blocked & resolved</div>
+      </div>
+      <div class="metric-card eviction-card">
+        <div class="card-header">
+          <span>L1 Evictions</span>
+          <i data-lucide="trash-2"></i>
+        </div>
+        <div class="card-value" id="metric-l1-evictions">0</div>
+        <div class="card-desc">Items removed due to LRU limit</div>
+      </div>
+    </section>
+
+    <!-- Main Content Area -->
+    <main class="dashboard-main">
+      <!-- Left Panel: Interactive Console -->
+      <section class="panel control-panel">
+        <div class="panel-header">
+          <h2>Interactive Controls</h2>
+          <div class="panel-actions">
+            <button class="btn btn-secondary" id="btn-reset-metrics">
+              <i data-lucide="rotate-ccw"></i> Reset Metrics
+            </button>
+          </div>
+        </div>
+
+        <div class="control-groups">
+          <!-- Query Form -->
+          <div class="control-group">
+            <h3>Single Key Query</h3>
+            <div class="query-form">
+              <input type="text" id="query-key" placeholder="Enter key (e.g. user_123)" value="user_123">
+              <button class="btn btn-primary" id="btn-submit-query">
+                <i data-lucide="search"></i> Fetch Data
+              </button>
+            </div>
+            <div class="checkbox-container">
+              <label class="toggle-switch">
+                <input type="checkbox" id="bypass-cache-checkbox">
+                <span class="slider"></span>
+              </label>
+              <span class="label-text">Bypass Cache (?bypass_cache=true)</span>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="control-group">
+            <h3>Simulation Presets</h3>
+            <div class="button-grid">
+              <button class="btn btn-warning" id="btn-run-stampede">
+                <i data-lucide="users"></i> Simulate Cache Stampede
+              </button>
+              <button class="btn btn-info" id="btn-run-eviction">
+                <i data-lucide="refresh-cw"></i> Simulate LRU Eviction
+              </button>
+            </div>
+            <p class="helper-text">
+              * <strong>Cache Stampede:</strong> Fires 10 concurrent requests. Only 1 hits Oracle. 9 are shielded.<br>
+              * <strong>LRU Eviction:</strong> Queries key A, B, C, D to trigger eviction (L1 capacity is <span class="capacity-val">3</span>).
+            </p>
+          </div>
+        </div>
+
+        <!-- Terminal Output -->
+        <div class="terminal-container">
+          <div class="terminal-header">
+            <span>Terminal Logs</span>
+            <button id="btn-clear-terminal" class="icon-btn" title="Clear Logs"><i data-lucide="trash"></i></button>
+          </div>
+          <div class="terminal-body" id="terminal-logs">
+            <div class="log-line system">[System] Dashboard initialized. Server is ready.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Visualizer -->
+      <section class="panel visualizer-panel">
+        <div class="panel-header">
+          <h2>Cache Storage Visualizer</h2>
+          <div class="l1-capacity-badge">L1 Capacity: <span class="capacity-val" id="l1-capacity-display">3</span></div>
+        </div>
+
+        <!-- L1 Queue Visualizer -->
+        <div class="visualizer-section">
+          <h3>In-Memory L1 Cache (Doubly Linked List Queue)</h3>
+          <div class="queue-container">
+            <div class="dummy-node dummy-head">
+              <div class="dummy-title">DUMMY HEAD</div>
+              <div class="dummy-pointers">next &rarr;</div>
+            </div>
+            <div class="queue-nodes" id="l1-queue-nodes">
+              <!-- Dynamically populated -->
+              <div class="empty-queue-msg">L1 Cache is currently empty</div>
+            </div>
+            <div class="dummy-node dummy-tail">
+              <div class="dummy-title">DUMMY TAIL</div>
+              <div class="dummy-pointers">&larr; prev</div>
+            </div>
+          </div>
+          <div class="queue-legend">
+            <span><strong style="color: var(--accent-light);">HEAD</strong>: Most Recently Used (MRU)</span>
+            <span><strong style="color: var(--warning);">TAIL</strong>: Least Recently Used (LRU) - Next to evict</span>
+          </div>
+        </div>
+
+        <!-- API Last Response -->
+        <div class="visualizer-section">
+          <h3>Last API Transaction Details</h3>
+          <div class="transaction-detail" id="transaction-detail">
+            <div class="transaction-empty">No transaction executed yet. Use the controls on the left.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
