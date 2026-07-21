@@ -1,12 +1,14 @@
-# CacheFlow: High-Performance Multi-Layer Caching Service
+# CacheFlow — Keep Your Database Happy
 
-A robust, high-performance, two-layer caching service built using **Node.js (Express)** and **Redis** to shield a simulated slow database ("Oracle"). It features a custom Least Recently Used (LRU) L1 cache built from scratch, a distributed L2 cache, cache stampede protection via Redis-based locking, and a premium real-time metrics dashboard.
+Ever had a database that just couldn't handle the traffic? Yeah, me too.
+
+CacheFlow is a two-layer caching service built with **Node.js (Express)** and **Redis** that sits in front of a slow database (we call ours "Oracle") and takes the heat off it. It comes with a custom-built LRU cache (because buying one felt like cheating), distributed caching, stampede protection so your DB doesn't get trampled, and a dashboard that actually looks good.
 
 ---
 
-## 1. System Architecture
+## How It All Fits Together
 
-The service leverages a multi-layered design to optimize data access latency and minimize oracle database load:
+When you ask for data, here's the journey it takes:
 
 ```
                   [ HTTP Client Request ]
@@ -36,137 +38,98 @@ The service leverages a multi-layered design to optimize data access latency and
                     └─────────────────┘
 ```
 
-### Key Core Features
-1. **L1 Cache (In-Memory LRU)**: Resides in the application memory. Custom-built from scratch using a `HashMap` and a `Doubly Linked List` to achieve strict $O(1)$ search, insert, and eviction operations.
-2. **L2 Cache (Shared Redis)**: A shared network cache with a 30-second Time-To-Live (TTL) configuration.
-3. **Cache Stampede Guard**: When multiple concurrent requests miss the L2 cache for the same key, a Redis distributed lock (`SET NX PX 5000`) guarantees that **only one request** queries the Oracle. Other requests wait and retry, resolving their values from the cache once populated.
-4. **Cache Promotion**: When data is resolved from the L2 cache (L1 miss, L2 hit), it is automatically promoted to the L1 cache to speed up subsequent queries.
-5. **Interactive Dashboard**: A beautiful visual dashboard serving on `http://localhost:8080/` to visualize L1 cache nodes, live metrics, and run interactive stampede and eviction simulations.
+### What Makes This Thing Tick
+
+1. **L1 Cache (In-Memory LRU)** — Lives right inside your app's memory. Built from scratch with a `HashMap` + `Doubly Linked List` so every operation is a clean $O(1)$. No shortcuts.
+2. **L2 Cache (Shared Redis)** — A network-level cache with a 30-second TTL. Because sometimes one layer isn't enough.
+3. **Cache Stampede Guard** — When a thousand requests all miss the cache at once (classic), a Redis distributed lock (`SET NX PX 5000`) makes sure only **one**倒霉蛋 goes to the database. Everyone else waits patiently.
+4. **Cache Promotion** — Data found in L2 gets automatically bumped up to L1. Speed matters.
+5. **Interactive Dashboard** — A real dashboard at `http://localhost:8080/` where you can watch cache nodes dance, see live metrics, and run stampede simulations without breaking a sweat.
 
 ---
 
-## 2. Directory Structure
+## Project Layout
 
 ```
 .
 ├── src/
 │   ├── api/
-│   │   ├── server.js          # Express server with /data/:key and /metrics endpoints
-│   │   └── public/            # Visual dashboard frontend files
-│   │       ├── index.html     # Dashboard layout
-│   │       ├── styles.css     # Premium dark mode CSS
-│   │       └── app.js         # Frontend logic and simulations
+│   │   ├── server.js          # The Express server — /data/:key and /metrics live here
+│   │   └── public/            # Dashboard frontend (yes, it's pretty)
+│   │       ├── index.html     # The dashboard itself
+│   │       ├── styles.css     # Dark mode done right
+│   │       └── app.js         # Frontend logic + simulation wizardry
 │   ├── cache/
-│   │   ├── lru.js             # Custom L1 LRU Cache implementation
-│   │   └── redis.js           # L2 Redis interface & distributed locking
+│   │   ├── lru.js             # Custom L1 LRU — hand-rolled, no frameworks
+│   │   └── redis.js           # L2 Redis layer + distributed lock magic
 │   ├── services/
-│   │   ├── oracle.js          # Simulated slow Database Source (2s latency)
-│   │   └── orchestrator.js    # Caching sequence logic
+│   │   ├── oracle.js          # That slow database we keep talking about
+│   │   └── orchestrator.js    # The brains — coordinates the whole caching dance
 │   └── config/
-│       ├── config.js          # Application configuration
-│       └── metrics.js         # Performance metrics counters
+│       ├── config.js          # Where all the knobs and dials live
+│       └── metrics.js         # Counting hits, misses, and everything in between
 ├── tests/
-│   └── stampede.test.js       # Integration test for cache stampedes
-├── Dockerfile                 # Application Docker config
-├── docker-compose.yml         # Container orchestration config
-├── .env.example               # Template environment variables
-├── .env                       # Local environment variables
-└── README.md                  # Project documentation
+│   └── stampede.test.js       # Making sure stampedes don't actually happen
+├── Dockerfile                 # Because containers are life
+├── docker-compose.yml         # One command to rule them all
+├── .env.example               # Copy this, fill it in, you're good
+├── .env                       # Your local secrets
+└── README.md                  # You're reading it
 ```
 
 ---
 
-## 3. Installation & Getting Started
+## Getting Started
 
-### Prerequisites
-- [Docker](https://www.docker.com/) & [Docker Compose](https://docs.docker.com/compose/)
-- Alternatively, local installation requires Node.js (v20+) and a running Redis instance.
+### You'll Need
+- [Docker](https://www.docker.com/) & [Docker Compose](https://docs.docker.com/compose/), or
+- Node.js (v20+) and a Redis server if you're going the old-school route
 
-### Running with Docker Compose (Recommended)
+### The Easy Way (Docker Compose)
 
-1. Clone or copy the repository files.
-2. Build and spin up the containers:
-   ```bash
-   docker-compose up --build
-   ```
-3. Once running, open your web browser and navigate to:
-   - **Dashboard**: [http://localhost:8080](http://localhost:8080)
-   - **Metrics Endpoint**: [http://localhost:8080/metrics](http://localhost:8080/metrics)
+```bash
+docker-compose up --build
+```
 
----
+Then open:
 
-## 4. Local Development Setup
+- **Dashboard** → [http://localhost:8080](http://localhost:8080)
+- **Metrics** → [http://localhost:8080/metrics](http://localhost:8080/metrics)
 
-If you prefer to run the service outside of Docker:
+### The DIY Way (Local Setup)
 
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Copy the `.env.example` file to `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-3. Ensure Redis is running locally on port `6379`.
-4. Start the development server:
-   ```bash
-   npm start
-   ```
+```bash
+npm install
+cp .env.example .env
+# Make sure Redis is running on port 6379
+npm start
+```
 
 ---
 
-## 5. API Reference & Usage
+## API — What You Can Do
 
-### 1. Retrieve Data
-Fetches the value for a specific key.
-- **Method**: `GET`
-- **Path**: `/data/:key`
-- **Optional Query Params**: `bypass_cache=true` (forces a direct Oracle read and updates L1/L2 caches)
+### Get Data
 
-**Example Call**:
 ```bash
 curl -i "http://localhost:8080/data/user_101"
 ```
 
-**Response (Cache Miss / First fetch)**:
-*(Takes exactly 2.0 seconds)*
-```json
-{
-  "key": "user_101",
-  "data": "Simulated_Data_Payload_For_user_101",
-  "source": "orchestrator"
-}
-```
+First time? It'll take 2 seconds (that slow DB, remember?). After that? Instant.
 
-**Response (Cache Hit)**:
-*(Instantaneous)*
-```json
-{
-  "key": "user_101",
-  "data": "Simulated_Data_Payload_For_user_101",
-  "source": "orchestrator"
-}
-```
+Want to skip the cache and hit the database directly?
 
-**Bypass Cache Example**:
-*(Forces Oracle read, takes 2 seconds)*
 ```bash
 curl -i "http://localhost:8080/data/user_101?bypass_cache=true"
 ```
 
----
+### Check Metrics
 
-### 2. Retrieve Caching Metrics
-Returns performance statistics of the caching service.
-- **Method**: `GET`
-- **Path**: `/metrics`
-
-**Example Call**:
 ```bash
 curl -s "http://localhost:8080/metrics"
 ```
 
-**Expected Response**:
+You'll get something like:
 ```json
 {
   "l1_hits": 12,
@@ -177,48 +140,46 @@ curl -s "http://localhost:8080/metrics"
 }
 ```
 
----
+### Reset Everything
 
-### 3. Reset Metrics
-Resets all caching performance counters.
-- **Method**: `POST`
-- **Path**: `/metrics/reset`
-
-**Example Call**:
 ```bash
 curl -X POST "http://localhost:8080/metrics/reset"
 ```
 
 ---
 
-## 6. Testing Cache Stampede & Eviction
+## Testing the Stampede
 
-### Automated Integration Test
-We have provided an automated integration test script that performs a concurrency stampede test:
-1. Resets server metrics.
-2. Fires 10 concurrent requests to `/data/stampede_test_key` at the exact same millisecond.
-3. Asserts that the Oracle database is queried only **once**.
-4. Asserts that 9 cache stampedes are prevented.
+Want to see the stampede guard in action? Fire 10 requests at once:
 
-To execute the test:
 ```bash
 npm run test:stampede
 ```
 
+The test:
+1. Resets metrics
+2. Launches 10 concurrent requests to the same key
+3. Makes sure the database got hit exactly **once**
+4. Confirms 9 stampedes were prevented
+
 ---
 
-## 7. Deep-Dive Explanations
+## How It Works Under the Hood
 
-### Custom LRU Eviction Policy
-Our custom L1 cache uses a `HashMap` paired with a `Doubly Linked List`.
-- **HashMap** contains keys mapped directly to DLL nodes, enabling $O(1)$ lookups.
-- **Doubly Linked List** keeps track of chronological access order.
-  - When an element is read (`get`) or updated (`put`), it is detached and re-linked at the **head** (MRU - Most Recently Used position).
-  - When the cache capacity is exceeded, the node immediately before the **tail** (LRU - Least Recently Used position) is removed from the DLL, and its corresponding key is deleted from the HashMap, freeing memory in constant time $O(1)$.
+### The Custom LRU Cache
 
-### Thundering Herd / Cache Stampede Prevention
-Without concurrency controls, when a high-traffic key expires in the cache, hundreds of queries simultaneously miss the cache and overwhelm the database. 
-- In this application, if an L2 cache miss occurs, the worker attempts to acquire an exclusive lock: `SET lock:{key} true NX PX 5000`.
-- The `NX` option ensures only **one** instance gets the lock.
-- The `PX 5000` option assigns a 5-second TTL to the lock. If the instance holding the lock crashes or stalls, the lock is automatically released by Redis after 5 seconds to avoid deadlocks.
-- The thread/coroutine that failed to acquire the lock enters a poll-and-retry loop, checking the cache every 100 milliseconds. Once the lock owner writes the fresh value back to the caches, all waiting threads read it directly, incrementing `stampedes_prevented`.
+It's a `HashMap` + `Doubly Linked List` situation:
+- The `HashMap` maps keys to linked list nodes. Finding stuff is $O(1)$.
+- The `Doubly Linked List` keeps things in access order.
+  - Use something? It goes to the **front** (it's the Most Recently Used).
+  - Cache full? The **last** item (Least Recently Used) gets evicted. Also $O(1)$.
+
+### Stopping the Thundering Herd
+
+Imagine this: a popular key expires. Suddenly *everyone* misses the cache and hits the database at the same time. Chaos.
+
+Here's how we stop it:
+- On an L2 miss, the request tries to grab a Redis lock: `SET lock:{key} true NX PX 5000`
+- `NX` means only one request gets the lock. Everyone else is told "wait your turn."
+- The lock auto-expires in 5 seconds (with `PX 5000`), so if something crashes, no deadlock.
+- The waiters poll the cache every 100ms. As soon as the lock holder writes the data, everyone reads it directly. Clean.
